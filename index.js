@@ -11,6 +11,10 @@ const addressRoutes = require("./routes/addressRoutes");
 const catalogRoutes = require("./routes/catalogRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const siteSettingsRoutes = require("./routes/siteSettingsRoutes");
+const uploadRoutes = require("./routes/uploadRoutes");
+const truckTireBrandRoutes = require("./routes/truckTireBrandRoutes");
+
+
 
 
 // ───────────── ADD THESE LINES HERE ─────────────
@@ -136,6 +140,9 @@ app.use("/api/addresses", addressRoutes);
 app.use("/api/catalog", catalogRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/site-settings", siteSettingsRoutes);
+app.use("/api/uploads", uploadRoutes);
+app.use("/api/truck-tire-brands", truckTireBrandRoutes);
+
 
 // Email endpoint
 app.post("/api/send-email", async (req, res) => {
