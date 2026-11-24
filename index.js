@@ -12,6 +12,20 @@ const catalogRoutes = require("./routes/catalogRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
 const siteSettingsRoutes = require("./routes/siteSettingsRoutes");
 
+
+// ───────────── ADD THESE LINES HERE ─────────────
+const { cloudinary } = require("./config/cloudinary");
+
+if (
+  !process.env.CLOUDINARY_CLOUD_NAME ||
+  !process.env.CLOUDINARY_API_KEY ||
+  !process.env.CLOUDINARY_API_SECRET
+) {
+  console.error("❌ Cloudinary env vars missing — uploads will fail!");
+} else {
+  console.log("✅ Cloudinary configured:", process.env.CLOUDINARY_CLOUD_NAME);
+}
+
 const app = express();
 
 const GENERAL_CONTACT_EMAIL =
