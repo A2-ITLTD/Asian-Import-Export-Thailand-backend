@@ -1717,6 +1717,101 @@ const createInvoiceFromInquiry = async (req, res) => {
   }
 };
 
+const getInvoiceById = async (req, res) => {
+  try {
+    if (!isStaffRole(req.authUser?.role)) {
+      return res.status(403).json({ success: false, message: "Staff access required" });
+    }
+    const { invoiceId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(invoiceId)) {
+      return res.status(400).json({ success: false, message: "Valid invoiceId is required" });
+    }
+    const invoice = await Invoice.findById(invoiceId).lean();
+    if (!invoice) return res.status(404).json({ success: false, message: "Invoice not found" });
+    return res.status(200).json({ success: true, invoice: mapInvoice(invoice) });
+  } catch (error) {
+    console.error("Get invoice error:", error);
+    return res.status(500).json({ success: false, message: "Failed to fetch invoice" });
+  }
+};
+
+const updateInvoice = async (req, res) => {
+  try {
+    if (req.authUser?.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Admin access required" });
+    }
+    const { invoiceId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(invoiceId)) {
+      return res.status(400).json({ success: false, message: "Valid invoiceId is required" });
+    }
+    const invoice = await Invoice.findById(invoiceId);
+    if (!invoice) return res.status(404).json({ success: false, message: "Invoice not found" });
+
+    const {
+      items,
+      customer = {},
+      paidAmount = invoice.paidAmount,
+      notes = invoice.notes,
+      extraNotes = invoice.extraNotes,
+      termsAndConditions = invoice.termsAndConditions,
+      additionalMessages = invoice.additionalMessages,
+      bankDetails = invoice.bankDetails,
+      vatRate = invoice.vatRate,
+      discountRate = invoice.discountRate,
+      shippingCost = invoice.shippingCost,
+      invoiceNumber = invoice.invoiceNumber,
+      currency = invoice.currency,
+    } = req.body;
+
+    if (Array.isArray(items) && items.length > 0) {
+      const invoiceItems = sanitizeItems(items);
+      if (invoiceItems.length === 0) {
+        return res.status(400).json({ success: false, message: "At least one valid invoice item is required" });
+      }
+      invoice.items = invoiceItems;
+    }
+
+    invoice.customerSnapshot = normalizeCustomerSnapshot({
+      customer,
+      fallback: invoice.customerSnapshot,
+    });
+
+    const productSubtotal = roundCurrency(
+      invoice.items.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0)
+    );
+    invoice.productSubtotal = productSubtotal;
+    invoice.vatRate = Math.max(Number(vatRate) || 0, 0);
+    invoice.vatAmount = roundCurrency((productSubtotal * invoice.vatRate) / 100);
+    invoice.discountRate = Math.max(Number(discountRate) || 0, 0);
+    invoice.discountAmount = roundCurrency((productSubtotal * invoice.discountRate) / 100);
+    invoice.shippingCost = Math.max(Number(shippingCost) || 0, 0);
+    invoice.subtotal = roundCurrency(Math.max(productSubtotal + invoice.vatAmount - invoice.discountAmount + invoice.shippingCost, 0));
+    invoice.total = invoice.subtotal;
+    invoice.paidAmount = Math.max(Number(paidAmount) || 0, 0);
+    invoice.balanceDue = Math.max(invoice.total - invoice.paidAmount, 0);
+    invoice.paymentStatus = summarizePaymentStatus(invoice.total, invoice.paidAmount);
+
+    invoice.invoiceNumber = String(invoiceNumber || invoice.invoiceNumber).trim();
+    invoice.currency = String(currency || invoice.currency || "USD").trim();
+    invoice.notes = String(notes || "").trim();
+    invoice.extraNotes = String(extraNotes || "").trim();
+    invoice.termsAndConditions = String(termsAndConditions || "").trim();
+    invoice.bankDetails = String(bankDetails || "").trim();
+    invoice.additionalMessages = String(additionalMessages || "").trim();
+
+    await invoice.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Invoice updated",
+      invoice: mapInvoice(invoice),
+    });
+  } catch (error) {
+    console.error("Update invoice error:", error);
+    return res.status(500).json({ success: false, message: "Failed to update invoice", error: error.message });
+  }
+};
+
 const downloadInvoicePdf = async (req, res) => {
   try {
     const { invoiceId } = req.params;
@@ -1861,6 +1956,9 @@ module.exports = {
   updateInquiryStatus,
   deleteInquiry,
   createInvoiceFromInquiry,
+  getInvoiceById,
+  updateInvoice,
+
   getMyInvoices,
   getAllInvoices,
   deleteInvoice,
