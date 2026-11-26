@@ -356,11 +356,283 @@ const getInvoiceLogoSource = async () => {
   return null;
 };
 
+// const generateInvoicePdfBuffer = async (invoice) => {
+//   const logoSource = await getInvoiceLogoSource();
+
+//   return new Promise((resolve, reject) => {
+//     const doc = new PDFDocument({ size: "A4", margin: 42 });
+//     const chunks = [];
+
+//     doc.on("data", (chunk) => chunks.push(chunk));
+//     doc.on("end", () => resolve(Buffer.concat(chunks)));
+//     doc.on("error", reject);
+
+//     const pageWidth = doc.page.width;
+//     const pageHeight = doc.page.height;
+//     const margin = 42;
+//     const tableX = margin;
+//     const tableWidth = pageWidth - margin * 2;
+//     const issueDate = getLineValue(invoice.notes, "Issue Date") || invoice.issuedAt || invoice.createdAt;
+//     const validityDate = getLineValue(invoice.notes, "Validity Date") || new Date(Date.now() + 4 * 86400000);
+//     const paymentTerms = getLineValue(invoice.notes, "Payment Terms");
+//     const productionTime = getLineValue(invoice.notes, "Production Time");
+//     const portOfLoading = getLineValue(invoice.notes, "Port Of Loading");
+//     const deliveryAddress = getLineValue(invoice.notes, "Delivery Address");
+//     const incoterms = getLineValue(invoice.additionalMessages, "Incoterms") || "";
+//     const bankDetails = getLineValue(invoice.termsAndConditions, "Bank Details") || "";
+
+//     let y = margin;
+//     const logoPath = typeof logoSource === "string" && fs.existsSync(logoSource) ? logoSource : null;
+//     const logoBuffer = logoPath ? null : logoSource;
+
+//     if (logoPath || logoBuffer) {
+//       doc.save();
+//       try {
+//         doc.opacity(0.09);
+//         const watermarkWidth = Math.min(400, pageWidth - margin * 2);
+//         doc.image(
+//           logoPath || logoBuffer,
+//           pageWidth / 2 - watermarkWidth / 2,
+//           pageHeight / 2 - watermarkWidth / 2 - 60,
+//           {
+//             fit: [watermarkWidth, watermarkWidth],
+//             align: "center",
+//             valign: "center",
+//           }
+//         );
+//       } catch (logoError) {
+//         console.error("PDF logo render failed:", logoError);
+//       } finally {
+//         doc.restore();
+//       }
+//     }
+
+//     doc.fillOpacity(1);
+//     doc.strokeOpacity(1);
+//     doc.fillColor("#111827");
+//     doc.strokeColor("#111827");
+
+//     const drawCell = (x, y, w, h, label, value, options = {}) => {
+//       const {
+//         bg,
+//         align = "left",
+//         labelSize = 9,
+//         valueSize = 9.5,
+//         multiline = false,
+//         labelColor = "#111827",
+//         valueColor = "#111827",
+//         labelFont = "Helvetica-Bold",
+//         valueFont = "Helvetica",
+//         borders = { top: true, right: true, bottom: true, left: true },
+//       } = options;
+
+//       if (bg) {
+//         doc.save();
+//         doc.rect(x, y, w, h).fill(bg);
+//         doc.restore();
+//       }
+
+//       if (borders.top) {
+//         doc.moveTo(x, y).lineTo(x + w, y).stroke();
+//       }
+//       if (borders.right) {
+//         doc.moveTo(x + w, y).lineTo(x + w, y + h).stroke();
+//       }
+//       if (borders.bottom) {
+//         doc.moveTo(x, y + h).lineTo(x + w, y + h).stroke();
+//       }
+//       if (borders.left) {
+//         doc.moveTo(x, y).lineTo(x, y + h).stroke();
+//       }
+//       if (label) {
+//         doc.fillColor(labelColor).font(labelFont).fontSize(labelSize).text(label, x + 6, y + 5, {
+//           width: w - 12,
+//           align,
+//           lineBreak: true,
+//         });
+//       }
+//       if (value !== undefined && value !== null) {
+//         doc.fillColor(valueColor).font(valueFont).fontSize(valueSize).text(String(value), x + 6, y + (label ? 18 : 8), {
+//           width: w - 12,
+//           height: h - (label ? 20 : 8),
+//           align,
+//           lineBreak: multiline,
+//           ellipsis: multiline ? false : true,
+//         });
+//       }
+//     };
+
+//     doc.rect(tableX, y, tableWidth, pageHeight - margin * 2).stroke();
+
+//     const headerRowHeight = 44;
+//     drawCell(tableX, y, tableWidth, headerRowHeight, "", "");
+//     doc.font("Helvetica-Bold").fontSize(18).text("ASIAN IMPORT EXPORT CO., LTD", tableX, y + 12, {
+//       width: tableWidth,
+//       align: "center",
+//     });
+//     y += headerRowHeight;
+
+//     drawCell(tableX, y, tableWidth, 32, "", "");
+//     doc.font("Helvetica-Bold").fontSize(14).text("Proforma Invoice", tableX, y + 8, {
+//       width: tableWidth,
+//       align: "center",
+//     });
+//     y += 32;
+
+//     const c1 = tableWidth * 0.15;
+//     const c2 = tableWidth * 0.18;
+//     const c3 = tableWidth * 0.2;
+//     const c4 = tableWidth - c1 - c2 - c3;
+//     const x1 = tableX;
+//     const x2 = x1 + c1;
+//     const x3 = x2 + c2;
+//     const x4 = x3 + c3;
+
+//     const rowHeight = 30;
+//     drawCell(x1, y, c1, rowHeight, "", "SC No:");
+//     drawCell(x2, y, c2, rowHeight, "", invoice.invoiceNumber || "");
+//     drawCell(x3, y, c3, rowHeight, "", "Issue Date:");
+//     drawCell(x4, y, c4, rowHeight, "", toDateLabel(issueDate));
+//     y += rowHeight;
+
+//     drawCell(x1, y, c1, rowHeight, "", "");
+//     drawCell(x2, y, c2, rowHeight, "", "");
+//     drawCell(x3, y, c3, rowHeight, "", "Validity of contract:");
+//     drawCell(x4, y, c4, rowHeight, "", toDateLabel(validityDate));
+//     y += rowHeight;
+
+//     const customer = invoice.customerSnapshot || {};
+//     const customerName = customer.companyName || customer.name || "";
+//     const customerAddress = [customer.address, customer.city, customer.zone, customer.zipCode]
+//       .filter(Boolean)
+//       .join(", ");
+
+//     const drawDualRow = (leftLabel, leftValue, rightLabel, rightValue, height = 30) => {
+//       const half = tableWidth / 2;
+//       const lx = tableX;
+//       const rx = tableX + half;
+//       drawCell(lx, y, half * 0.3, height, "", leftLabel);
+//       drawCell(lx + half * 0.3, y, half * 0.7, height, "", leftValue || "", { multiline: height >= 40, valueSize: 9 });
+//       drawCell(rx, y, half * 0.3, height, "", rightLabel);
+//       drawCell(rx + half * 0.3, y, half * 0.7, height, "", rightValue || "", { multiline: height >= 40, valueSize: 9 });
+//       y += height;
+//     };
+
+//     drawDualRow("To:", customerName, "From:", COMPANY_INFO.name);
+//     drawDualRow("Contact:", customer.phone || "", "Contact:", COMPANY_INFO.contact);
+//     drawDualRow("Email:", customer.email || "", "Email:", COMPANY_INFO.email);
+//     drawDualRow("Mobile:", customer.whatsappNumber || customer.phone || "", "Mobile:", COMPANY_INFO.mobile);
+//     drawDualRow("Address:", customerAddress, "Address:", COMPANY_INFO.address, 44);
+
+//     drawCell(tableX, y, tableWidth * 0.3, 30, "", "Payment Terms:", { bg: "#edf2e5", valueSize: 9, valueColor: "#000000" });
+//     drawCell(tableX + tableWidth * 0.3, y, tableWidth * 0.7, 30, "", "* " + paymentTerms, { bg: "#edf2e5", valueSize: 10,valueColor: "#006312",});
+//     y += 30;
+
+//     drawDualRow("Production Time:", productionTime, "", "", 28);
+//     drawDualRow("Port of Loading:", portOfLoading, "Delivery Address:", deliveryAddress, 34);
+
+//     drawCell(tableX, y, tableWidth, 30, "", "");
+//     doc.font("Helvetica-Bold").fontSize(14).text("Product Description:", tableX, y + 8, {
+//       width: tableWidth,
+//       align: "center",
+//     });
+//     y += 30;
+
+//     const pCols = [0.16, 0.12, 0.1, 0.08, 0.1, 0.08, 0.16, 0.2];
+//     const pWidths = pCols.map((ratio) => ratio * tableWidth);
+//     const pXs = pWidths.reduce((acc, w, i) => {
+//       acc.push((acc[i - 1] || tableX) + (i === 0 ? 0 : pWidths[i - 1]));
+//       return acc;
+//     }, []);
+
+//     const headerHeight = 30;
+//     const headers = ["Product Name", "Brand", "Pattern", "Ply", "Size", "QTY", "Unit Price\n(USD/Pics)", "Total Price (USD)"];
+//     headers.forEach((header, index) => drawCell(pXs[index], y, pWidths[index], headerHeight, "", header));
+//     y += headerHeight;
+
+//     const items = Array.isArray(invoice.items) ? invoice.items : [];
+//     const maxRows = 7;
+//     const visibleItems = items.slice(0, maxRows);
+//     visibleItems.forEach((item) => {
+//       const row = [
+//         sanitizeText(item.title || item.name || "-"),
+//         sanitizeText(String(item.brand || "-"), "-"),
+//         sanitizeText(String(item.pattern || "-"), "-"),
+//         sanitizeText(String(item.ply || "-"), "-"),
+//         sanitizeText(String(item.size || "-"), "-"),
+//         String(item.quantity || 0),
+//         toPdfCurrency(item.unitPrice),
+//         toPdfCurrency(item.lineTotal),
+//       ];
+//       row.forEach((cell, index) => drawCell(pXs[index], y, pWidths[index], 28, "", cell, { valueSize: 9.5 }));
+//       y += 28;
+//     });
+
+//     if (items.length > visibleItems.length) {
+//       drawCell(tableX, y, tableWidth, 24, "", `+ ${items.length - visibleItems.length} more item(s) included`);
+//       y += 24;
+//     }
+
+//     const summaryHeight = 84;
+//     const leftWidth = tableWidth * 0.52;
+//     const middleWidth = tableWidth * 0.20;
+//     const rightWidth = tableWidth - leftWidth - middleWidth;
+//     drawCell(tableX, y, leftWidth, summaryHeight, "", "", {
+//       bg: "#ffffff",
+//     });
+//     if (Number(invoice.discountRate || 0) > 0) {
+//       drawCell(
+//         tableX + leftWidth,
+//         y,
+//         middleWidth,
+//         summaryHeight,
+//         "Final Amount:",
+//         `(${Number(invoice.discountRate || 0).toFixed(0)}% discount added)`,
+//         {
+//           labelSize: 11,
+//           valueSize: 11,
+//           valueFont: "Helvetica-Bold",
+//           valueColor: "#f97316",
+//           bg: "#dbeafe",
+//         }
+//       );
+//     } else {
+//       drawCell(tableX + leftWidth, y, middleWidth, summaryHeight, "Final Amount:", "", {
+//         labelSize: 11,
+//         valueSize: 11,
+//         bg: "#dbeafe",
+//       });
+//     }
+//     drawCell(tableX + leftWidth + middleWidth, y, rightWidth, summaryHeight, "", toPdfCurrency(invoice.total), {
+//       valueSize: 18,
+//       valueFont: "Helvetica-Bold",
+//       valueColor: "#111827",
+//       bg: "#dbeafe",
+//     });
+//     y += summaryHeight;
+
+//     const bottomHeight = Math.max(pageHeight - margin - y, 72);
+//     drawCell(tableX, y, tableWidth - 150, bottomHeight, "", bankDetails ? `Bank Details: ${bankDetails}` : "Bank Details: N/A", {
+//       multiline: true,
+//       labelSize: 11,
+//       valueSize: 10,
+//       valueFont: "Helvetica-Bold",
+//       bg: "#ffffff",
+//     });
+//     drawCell(tableX + tableWidth - 150, y, 150, bottomHeight, "", `Incoterms: ${incoterms || "N/A"}`, {
+//       borders: { top: true, right: true, bottom: true, left: false },
+//     });
+
+//     doc.end();
+//   });
+// };
+
+
 const generateInvoicePdfBuffer = async (invoice) => {
   const logoSource = await getInvoiceLogoSource();
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 42 });
+    const doc = new PDFDocument({ size: "A4", margin: 36 });
     const chunks = [];
 
     doc.on("data", (chunk) => chunks.push(chunk));
@@ -369,9 +641,11 @@ const generateInvoicePdfBuffer = async (invoice) => {
 
     const pageWidth = doc.page.width;
     const pageHeight = doc.page.height;
-    const margin = 42;
+    const margin = 36;
     const tableX = margin;
     const tableWidth = pageWidth - margin * 2;
+
+    // Parse meta fields
     const issueDate = getLineValue(invoice.notes, "Issue Date") || invoice.issuedAt || invoice.createdAt;
     const validityDate = getLineValue(invoice.notes, "Validity Date") || new Date(Date.now() + 4 * 86400000);
     const paymentTerms = getLineValue(invoice.notes, "Payment Terms");
@@ -379,26 +653,40 @@ const generateInvoicePdfBuffer = async (invoice) => {
     const portOfLoading = getLineValue(invoice.notes, "Port Of Loading");
     const deliveryAddress = getLineValue(invoice.notes, "Delivery Address");
     const incoterms = getLineValue(invoice.additionalMessages, "Incoterms") || "";
-    const bankDetails = getLineValue(invoice.termsAndConditions, "Bank Details") || "";
+      // Prefer dedicated field; fall back to legacy embedded value for old invoices
+    const legacyBankDetails = getLineValue(invoice.termsAndConditions, "Bank Details") || "";
+    const bankDetails = String(invoice.bankDetails || legacyBankDetails || "").trim();
+    const termsText = String(invoice.termsAndConditions || "")
+      .replace(/Bank Details:\s*[\s\S]*/i, "")   // strip only if legacy data
+      .trim();
+
+    const customer = invoice.customerSnapshot || {};
+    const customerNote = customer.notes || "";
+
+    const vatRate = Number(invoice.vatRate || 0);
+    const vatAmount = Number(invoice.vatAmount || 0);
+    const discountRate = Number(invoice.discountRate || 0);
+    const discountAmount = Number(invoice.discountAmount || 0);
+    const shippingCost = Number(invoice.shippingCost || 0);
+    const hasVat = vatRate > 0 && vatAmount > 0;
+    const hasDiscount = discountRate > 0 && discountAmount > 0;
+    const hasShipping = shippingCost > 0;
 
     let y = margin;
+
+    // Watermark logo — left side, lower-middle, so it sits behind the bank details column
     const logoPath = typeof logoSource === "string" && fs.existsSync(logoSource) ? logoSource : null;
     const logoBuffer = logoPath ? null : logoSource;
-
     if (logoPath || logoBuffer) {
       doc.save();
       try {
-        doc.opacity(0.09);
-        const watermarkWidth = Math.min(400, pageWidth - margin * 2);
-        doc.image(
+        doc.opacity(0.07);
+        const watermarkWidth = Math.min(360, pageWidth - margin * 2);
+               doc.image(
           logoPath || logoBuffer,
           pageWidth / 2 - watermarkWidth / 2,
           pageHeight / 2 - watermarkWidth / 2 - 60,
-          {
-            fit: [watermarkWidth, watermarkWidth],
-            align: "center",
-            valign: "center",
-          }
+          { fit: [watermarkWidth, watermarkWidth], align: "center", valign: "center" }
         );
       } catch (logoError) {
         console.error("PDF logo render failed:", logoError);
@@ -412,109 +700,103 @@ const generateInvoicePdfBuffer = async (invoice) => {
     doc.fillColor("#111827");
     doc.strokeColor("#111827");
 
-    const drawCell = (x, y, w, h, label, value, options = {}) => {
+    const drawCell = (x, yy, w, h, label, value, options = {}) => {
       const {
         bg,
         align = "left",
-        labelSize = 9,
-        valueSize = 9.5,
+        labelSize = 8,
+        valueSize = 8.5,
         multiline = false,
         labelColor = "#111827",
         valueColor = "#111827",
         labelFont = "Helvetica-Bold",
         valueFont = "Helvetica",
         borders = { top: true, right: true, bottom: true, left: true },
+        padding = 5,
+        ellipsis = true,
       } = options;
 
       if (bg) {
         doc.save();
-        doc.rect(x, y, w, h).fill(bg);
+        doc.rect(x, yy, w, h).fill(bg);
         doc.restore();
       }
 
-      if (borders.top) {
-        doc.moveTo(x, y).lineTo(x + w, y).stroke();
-      }
-      if (borders.right) {
-        doc.moveTo(x + w, y).lineTo(x + w, y + h).stroke();
-      }
-      if (borders.bottom) {
-        doc.moveTo(x, y + h).lineTo(x + w, y + h).stroke();
-      }
-      if (borders.left) {
-        doc.moveTo(x, y).lineTo(x, y + h).stroke();
-      }
+      if (borders.top) doc.moveTo(x, yy).lineTo(x + w, yy).stroke();
+      if (borders.right) doc.moveTo(x + w, yy).lineTo(x + w, yy + h).stroke();
+      if (borders.bottom) doc.moveTo(x, yy + h).lineTo(x + w, yy + h).stroke();
+      if (borders.left) doc.moveTo(x, yy).lineTo(x, yy + h).stroke();
+
       if (label) {
-        doc.fillColor(labelColor).font(labelFont).fontSize(labelSize).text(label, x + 6, y + 5, {
-          width: w - 12,
+        doc.fillColor(labelColor).font(labelFont).fontSize(labelSize).text(label, x + padding, yy + padding, {
+          width: w - padding * 2,
           align,
           lineBreak: true,
         });
       }
-      if (value !== undefined && value !== null) {
-        doc.fillColor(valueColor).font(valueFont).fontSize(valueSize).text(String(value), x + 6, y + (label ? 18 : 8), {
-          width: w - 12,
-          height: h - (label ? 20 : 8),
+      if (value !== undefined && value !== null && value !== "") {
+        doc.fillColor(valueColor).font(valueFont).fontSize(valueSize).text(String(value), x + padding, yy + (label ? 15 : padding), {
+          width: w - padding * 2,
+          height: h - (label ? 17 : padding * 2),
           align,
           lineBreak: multiline,
-          ellipsis: multiline ? false : true,
+          ellipsis,
         });
       }
     };
 
+    // Outer border
     doc.rect(tableX, y, tableWidth, pageHeight - margin * 2).stroke();
 
-    const headerRowHeight = 44;
+    // Title
+    const headerRowHeight = 38;
     drawCell(tableX, y, tableWidth, headerRowHeight, "", "");
-    doc.font("Helvetica-Bold").fontSize(18).text("ASIAN IMPORT EXPORT CO., LTD", tableX, y + 12, {
+    doc.font("Helvetica-Bold").fontSize(16).text("ASIAN IMPORT EXPORT CO., LTD", tableX, y + 10, {
       width: tableWidth,
       align: "center",
     });
     y += headerRowHeight;
 
-    drawCell(tableX, y, tableWidth, 32, "", "");
-    doc.font("Helvetica-Bold").fontSize(14).text("Proforma Invoice", tableX, y + 8, {
+    drawCell(tableX, y, tableWidth, 26, "", "");
+    doc.font("Helvetica-Bold").fontSize(12).text("Proforma Invoice", tableX, y + 7, {
       width: tableWidth,
       align: "center",
     });
-    y += 32;
+    y += 26;
 
-    const c1 = tableWidth * 0.15;
-    const c2 = tableWidth * 0.18;
-    const c3 = tableWidth * 0.2;
-    const c4 = tableWidth - c1 - c2 - c3;
-    const x1 = tableX;
-    const x2 = x1 + c1;
-    const x3 = x2 + c2;
-    const x4 = x3 + c3;
-
-    const rowHeight = 30;
-    drawCell(x1, y, c1, rowHeight, "", "SC No:");
-    drawCell(x2, y, c2, rowHeight, "", invoice.invoiceNumber || "");
-    drawCell(x3, y, c3, rowHeight, "", "Issue Date:");
-    drawCell(x4, y, c4, rowHeight, "", toDateLabel(issueDate));
+    // Row: SC No | value | Issue Date | value | Validity of contract | value
+    const scRow = [
+      { label: "SC No:", width: tableWidth * 0.08 },
+      { value: invoice.invoiceNumber || "", width: tableWidth * 0.28, multiline: true },
+      { label: "Issue Date:", width: tableWidth * 0.11 },
+      { value: toDateLabel(issueDate), width: tableWidth * 0.19 },
+      { label: "Validity of contract:", width: tableWidth * 0.14 },
+      { value: toDateLabel(validityDate), width: tableWidth * 0.20 },
+    ];
+    let xCursor = tableX;
+    const rowHeight = 26;
+    scRow.forEach((cell) => {
+      drawCell(xCursor, y, cell.width, rowHeight, cell.label || "", cell.value || "", {
+        valueSize: 8,
+        multiline: Boolean(cell.multiline),
+        ellipsis: false,
+      });
+      xCursor += cell.width;
+    });
     y += rowHeight;
 
-    drawCell(x1, y, c1, rowHeight, "", "");
-    drawCell(x2, y, c2, rowHeight, "", "");
-    drawCell(x3, y, c3, rowHeight, "", "Validity of contract:");
-    drawCell(x4, y, c4, rowHeight, "", toDateLabel(validityDate));
-    y += rowHeight;
-
-    const customer = invoice.customerSnapshot || {};
+    // Customer / Company block
     const customerName = customer.companyName || customer.name || "";
-    const customerAddress = [customer.address, customer.city, customer.zone, customer.zipCode]
-      .filter(Boolean)
-      .join(", ");
+    const customerAddress = [customer.address, customer.city, customer.zone, customer.zipCode].filter(Boolean).join(", ");
 
-    const drawDualRow = (leftLabel, leftValue, rightLabel, rightValue, height = 30) => {
+    const drawDualRow = (leftLabel, leftValue, rightLabel, rightValue, height = 24) => {
       const half = tableWidth / 2;
       const lx = tableX;
       const rx = tableX + half;
-      drawCell(lx, y, half * 0.3, height, "", leftLabel);
-      drawCell(lx + half * 0.3, y, half * 0.7, height, "", leftValue || "", { multiline: height >= 40, valueSize: 9 });
-      drawCell(rx, y, half * 0.3, height, "", rightLabel);
-      drawCell(rx + half * 0.3, y, half * 0.7, height, "", rightValue || "", { multiline: height >= 40, valueSize: 9 });
+      drawCell(lx, y, half * 0.28, height, "", leftLabel, { ellipsis: false });
+      drawCell(lx + half * 0.28, y, half * 0.72, height, "", leftValue || "", { multiline: height >= 34, valueSize: 8.5 });
+      drawCell(rx, y, half * 0.28, height, "", rightLabel, { ellipsis: false });
+      drawCell(rx + half * 0.28, y, half * 0.72, height, "", rightValue || "", { multiline: height >= 34, valueSize: 8.5 });
       y += height;
     };
 
@@ -522,21 +804,37 @@ const generateInvoicePdfBuffer = async (invoice) => {
     drawDualRow("Contact:", customer.phone || "", "Contact:", COMPANY_INFO.contact);
     drawDualRow("Email:", customer.email || "", "Email:", COMPANY_INFO.email);
     drawDualRow("Mobile:", customer.whatsappNumber || customer.phone || "", "Mobile:", COMPANY_INFO.mobile);
-    drawDualRow("Address:", customerAddress, "Address:", COMPANY_INFO.address, 44);
+    drawDualRow("Address:", customerAddress, "Address:", COMPANY_INFO.address, 38);
 
-    drawCell(tableX, y, tableWidth * 0.3, 30, "", "Payment Terms:", { bg: "#edf2e5", valueSize: 9, valueColor: "#000000" });
-    drawCell(tableX + tableWidth * 0.3, y, tableWidth * 0.7, 30, "", "* " + paymentTerms, { bg: "#edf2e5", valueSize: 10,valueColor: "#006312",});
-    y += 30;
+    // Row: Payment Terms + Production Time same row
+    const ptHalf = tableWidth / 2;
+    drawCell(tableX, y, ptHalf * 0.32, 24, "", "Payment Terms:", { bg: "#edf2e5", valueSize: 8.5, ellipsis: false });
+    drawCell(tableX + ptHalf * 0.32, y, ptHalf * 0.68, 24, "", "* " + paymentTerms, { bg: "#edf2e5", valueSize: 9, valueColor: "#006312" });
+    drawCell(tableX + ptHalf, y, ptHalf * 0.32, 24, "", "Production Time:", { bg: "#edf2e5", valueSize: 8.5, ellipsis: false });
+    drawCell(tableX + ptHalf + ptHalf * 0.32, y, ptHalf * 0.68, 24, "", productionTime, { bg: "#edf2e5", valueSize: 9, valueColor: "#006312" });
+    y += 24;
 
-    drawDualRow("Production Time:", productionTime, "", "", 28);
-    drawDualRow("Port of Loading:", portOfLoading, "Delivery Address:", deliveryAddress, 34);
+    // Row: Port of Loading | Delivery address (labels never ellipsized)
+    {
+      const half = tableWidth / 2;
+      const lx = tableX;
+      const rx = tableX + half;
+      const labelW = half * 0.34;
+      const valueW = half * 0.66;
+      drawCell(lx, y, labelW, 26, "", "Port of Loading:", { ellipsis: false });
+      drawCell(lx + labelW, y, valueW, 26, "", portOfLoading || "", { valueSize: 8.5 });
+      drawCell(rx, y, labelW, 26, "", "Delivery address:", { ellipsis: false });
+      drawCell(rx + labelW, y, valueW, 26, "", deliveryAddress || "", { valueSize: 8.5 });
+      y += 26;
+    }
 
-    drawCell(tableX, y, tableWidth, 30, "", "");
-    doc.font("Helvetica-Bold").fontSize(14).text("Product Description:", tableX, y + 8, {
+    // Product table
+    drawCell(tableX, y, tableWidth, 24, "", "");
+    doc.font("Helvetica-Bold").fontSize(11).text("Product Details:", tableX, y + 7, {
       width: tableWidth,
       align: "center",
     });
-    y += 30;
+    y += 24;
 
     const pCols = [0.16, 0.12, 0.1, 0.08, 0.1, 0.08, 0.16, 0.2];
     const pWidths = pCols.map((ratio) => ratio * tableWidth);
@@ -545,13 +843,13 @@ const generateInvoicePdfBuffer = async (invoice) => {
       return acc;
     }, []);
 
-    const headerHeight = 30;
+    const headerHeight = 24;
     const headers = ["Product Name", "Brand", "Pattern", "Ply", "Size", "QTY", "Unit Price\n(USD/Pics)", "Total Price (USD)"];
-    headers.forEach((header, index) => drawCell(pXs[index], y, pWidths[index], headerHeight, "", header));
+    headers.forEach((header, index) => drawCell(pXs[index], y, pWidths[index], headerHeight, "", header, { valueSize: 8.5 }));
     y += headerHeight;
 
     const items = Array.isArray(invoice.items) ? invoice.items : [];
-    const maxRows = 7;
+    const maxRows = 10;
     const visibleItems = items.slice(0, maxRows);
     visibleItems.forEach((item) => {
       const row = [
@@ -564,69 +862,119 @@ const generateInvoicePdfBuffer = async (invoice) => {
         toPdfCurrency(item.unitPrice),
         toPdfCurrency(item.lineTotal),
       ];
-      row.forEach((cell, index) => drawCell(pXs[index], y, pWidths[index], 28, "", cell, { valueSize: 9.5 }));
-      y += 28;
+      row.forEach((cell, index) => drawCell(pXs[index], y, pWidths[index], 22, "", cell, { valueSize: 8.5 }));
+      y += 22;
     });
 
     if (items.length > visibleItems.length) {
-      drawCell(tableX, y, tableWidth, 24, "", `+ ${items.length - visibleItems.length} more item(s) included`);
-      y += 24;
+      drawCell(tableX, y, tableWidth, 20, "", `+ ${items.length - visibleItems.length} more item(s) included`);
+      y += 20;
     }
 
-    const summaryHeight = 84;
-    const leftWidth = tableWidth * 0.52;
-    const middleWidth = tableWidth * 0.20;
-    const rightWidth = tableWidth - leftWidth - middleWidth;
-    drawCell(tableX, y, leftWidth, summaryHeight, "", "", {
-      bg: "#ffffff",
-    });
-    if (Number(invoice.discountRate || 0) > 0) {
-      drawCell(
-        tableX + leftWidth,
-        y,
-        middleWidth,
-        summaryHeight,
-        "Final Amount:",
-        `(${Number(invoice.discountRate || 0).toFixed(0)}% discount added)`,
-        {
-          labelSize: 11,
-          valueSize: 11,
-          valueFont: "Helvetica-Bold",
-          valueColor: "#f97316",
-          bg: "#dbeafe",
-        }
-      );
-    } else {
-      drawCell(tableX + leftWidth, y, middleWidth, summaryHeight, "Final Amount:", "", {
-        labelSize: 11,
-        valueSize: 11,
-        bg: "#dbeafe",
+    // Summary row: LEFT = bank details (transparent bg), RIGHT = totals block
+    const summaryLineHeight = 22;
+    const leftWidth = tableWidth * 0.5;
+    const rightWidth = tableWidth - leftWidth;
+
+    const summaryLines = [];
+    summaryLines.push({ label: "Product Subtotal", value: toPdfCurrency(invoice.productSubtotal || 0) });
+    if (hasVat) summaryLines.push({ label: `VAT (${vatRate.toFixed(0)}%)`, value: toPdfCurrency(vatAmount) });
+    if (hasDiscount) summaryLines.push({ label: `Discount (${discountRate.toFixed(0)}%)`, value: `- ${toPdfCurrency(discountAmount)}` });
+    if (hasShipping) summaryLines.push({ label: "Shipping Cost", value: toPdfCurrency(shippingCost) });
+
+    const summaryHeight = summaryLines.length * summaryLineHeight + 34;
+
+    // LEFT: Bank details — transparent so watermark shows through
+    if (bankDetails) {
+      drawCell(tableX, y, leftWidth, summaryHeight, "Bank Details:", bankDetails, {
+        multiline: true,
+        valueSize: 8.5,
+        labelSize: 8.5,
+        bg: null,
+        ellipsis: false,
       });
+    } else {
+      drawCell(tableX, y, leftWidth, summaryHeight, "", "", { bg: null });
     }
-    drawCell(tableX + leftWidth + middleWidth, y, rightWidth, summaryHeight, "", toPdfCurrency(invoice.total), {
-      valueSize: 18,
-      valueFont: "Helvetica-Bold",
-      valueColor: "#111827",
-      bg: "#dbeafe",
+
+    // RIGHT: totals
+    let ry = y;
+    summaryLines.forEach((line) => {
+      drawCell(tableX + leftWidth, ry, rightWidth * 0.55, summaryLineHeight, "", line.label, {
+        valueSize: 8.5,
+        borders: { top: false, right: true, bottom: false, left: true },
+      });
+      drawCell(tableX + leftWidth + rightWidth * 0.55, ry, rightWidth * 0.45, summaryLineHeight, "", line.value, {
+        valueSize: 8.5,
+        align: "right",
+        borders: { top: false, right: true, bottom: false, left: true },
+      });
+      ry += summaryLineHeight;
     });
+
+    // Final Amount row
+      // Final Amount row — label left, value right (single render)
+      // Final Amount row — label left, value right, vertically centered
+    drawCell(tableX + leftWidth, ry, rightWidth, 34, "", "", { bg: "#dbeafe" });
+
+    doc.fillColor("#111827").font("Helvetica-Bold").fontSize(10);
+    const finalLabelText = "Final Amount:";
+    const finalLabelHeight = doc.heightOfString(finalLabelText);
+    doc.text(finalLabelText, tableX + leftWidth + 6, ry + (34 - finalLabelHeight) / 2, {
+      width: rightWidth - 12,
+      align: "left",
+    });
+
+    doc.font("Helvetica-Bold").fontSize(13);
+    const finalValueText = toPdfCurrency(invoice.total);
+    const finalValueHeight = doc.heightOfString(finalValueText);
+    doc.text(finalValueText, tableX + leftWidth + 6, ry + (34 - finalValueHeight) / 2, {
+      width: rightWidth - 12,
+      align: "right",
+    });
+
     y += summaryHeight;
 
-    const bottomHeight = Math.max(pageHeight - margin - y, 72);
-    drawCell(tableX, y, tableWidth - 150, bottomHeight, "", bankDetails ? `Bank Details: ${bankDetails}` : "Bank Details: N/A", {
-      multiline: true,
-      labelSize: 11,
-      valueSize: 10,
-      valueFont: "Helvetica-Bold",
-      bg: "#ffffff",
-    });
-    drawCell(tableX + tableWidth - 150, y, 150, bottomHeight, "", `Incoterms: ${incoterms || "N/A"}`, {
-      borders: { top: true, right: true, bottom: true, left: false },
-    });
+    // Terms / Customer Note / Incoterms — plain text, no borders, with gap below summary
+       // Terms / Customer Note / Incoterms — plain text, no borders, with left padding
+      // Incoterms / Terms / Customer Note — plain text, no borders, with left padding
+    const textInset = 10;
+    const textX = tableX + textInset;
+    const textWidth = tableWidth - textInset * 2;
+    const lineGap = 8;
+    let ty = y + 12;
+
+    if (incoterms) {
+      doc.fillColor("#111827").font("Helvetica-Bold").fontSize(9).text("Incoterms: ", textX, ty, { width: textWidth, continued: true });
+      doc.font("Helvetica").fontSize(8.5).fillColor("#374151").text(incoterms, { width: textWidth });
+      ty += 14 + lineGap;
+    }
+
+    if (termsText) {
+      doc.fillColor("#111827").font("Helvetica-Bold").fontSize(9).text("Terms & Conditions", textX, ty, { width: textWidth });
+      const termsTextHeight = doc.heightOfString(termsText, { width: textWidth, lineGap: 2 });
+      doc.fillColor("#374151").font("Helvetica").fontSize(8.5).text(termsText, textX, ty + 14, {
+        width: textWidth,
+        lineGap: 2,
+      });
+      ty += 14 + termsTextHeight + lineGap;
+    }
+
+    if (customerNote) {
+      doc.fillColor("#111827").font("Helvetica-Bold").fontSize(9).text("Customer Note", textX, ty, { width: textWidth });
+      const noteHeight = doc.heightOfString(customerNote, { width: textWidth, lineGap: 2 });
+      doc.fillColor("#374151").font("Helvetica").fontSize(8.5).text(customerNote, textX, ty + 14, {
+        width: textWidth,
+        lineGap: 2,
+      });
+      ty += 14 + noteHeight + lineGap;
+    }
+
+   
 
     doc.end();
   });
 };
-
 const sendInquiryReceivedEmails = async (inquiry) => {
   const transporter = createTransporter();
 
@@ -844,8 +1192,9 @@ const sendInvoiceEmail = async (invoice) => {
             <div><strong>Balance Due:</strong> $${Number(invoice.balanceDue || 0).toFixed(2)}</div>
           </div>
 
-          ${invoice.notes ? `<p style="margin:12px 0 0 0;"><strong>Notes:</strong> ${invoice.notes}</p>` : ""}
+                    ${invoice.notes ? `<p style="margin:12px 0 0 0;"><strong>Notes:</strong> ${invoice.notes}</p>` : ""}
           ${invoice.extraNotes ? `<p style="margin:8px 0 0 0;"><strong>Extra Notes:</strong> ${invoice.extraNotes}</p>` : ""}
+          ${invoice.bankDetails ? `<div style="margin:8px 0 0 0;"><strong>Bank Details:</strong><pre style="margin:4px 0 0 0;font-family:Arial,sans-serif;white-space:pre-wrap;">${invoice.bankDetails}</pre></div>` : ""}
           ${invoice.termsAndConditions ? `<p style="margin:8px 0 0 0;"><strong>Terms & Conditions:</strong> ${invoice.termsAndConditions}</p>` : ""}
           ${invoice.additionalMessages ? `<p style="margin:8px 0 0 0;"><strong>Additional Messages:</strong> ${invoice.additionalMessages}</p>` : ""}
         </div>
@@ -957,6 +1306,7 @@ const mapInvoice = (invoice) => ({
   notes: invoice.notes,
   extraNotes: invoice.extraNotes,
   termsAndConditions: invoice.termsAndConditions,
+  bankDetails: invoice.bankDetails,
   additionalMessages: invoice.additionalMessages,
   issuedAt: invoice.issuedAt,
   createdBy: invoice.createdBy,
@@ -1209,6 +1559,7 @@ const createInvoiceFromInquiry = async (req, res) => {
       extraNotes = "",
       termsAndConditions = "",
       additionalMessages = "",
+      bankDetails = "", 
       vatRate = 0,
       discountRate = 0,
       shippingCost = 0,
@@ -1314,6 +1665,7 @@ const createInvoiceFromInquiry = async (req, res) => {
           notes: String(notes || "").trim(),
           extraNotes: String(extraNotes || "").trim(),
           termsAndConditions: String(termsAndConditions || "").trim(),
+          bankDetails: String(bankDetails || "").trim(),
           additionalMessages: String(additionalMessages || "").trim(),
           createdBy: {
             id: String(req.authUser._id),

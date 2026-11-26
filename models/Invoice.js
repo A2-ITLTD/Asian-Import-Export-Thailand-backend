@@ -183,6 +183,10 @@ const invoiceSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+     bankDetails: {
+      type: String,
+      trim: true,
+    },
     additionalMessages: {
       type: String,
       trim: true,
